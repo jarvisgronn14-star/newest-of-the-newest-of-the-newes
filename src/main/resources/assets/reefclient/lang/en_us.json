@@ -1,0 +1,15 @@
+{
+  "key.reefcore.menu": "Open Fishlads Menu",
+  "key.reefcore.zoom": "Zoom",
+  "key.category.reefclient.core": "Fishlads Client",
+  "key.reefcore.sp_prev": "Spotify: previous track",
+  "key.reefcore.sp_play": "Spotify: play / pause",
+  "key.reefcore.sp_next": "Spotify: next track",
+  "key.reefcore.gb_win": "Gamble tracker: log a win",
+  "key.reefcore.gb_loss": "Gamble tracker: log a loss",
+  "key.reefcore.gb_up": "Gamble tracker: raise bet",
+  "key.reefcore.gb_down": "Gamble tracker: lower bet",
+  "key.reefcore.easy_place": "Easy Place (hold to place)",
+  "key.reefcore.layer_up": "Schematic: layer up",
+  "key.reefcore.layer_down": "Schematic: layer down"
+}
