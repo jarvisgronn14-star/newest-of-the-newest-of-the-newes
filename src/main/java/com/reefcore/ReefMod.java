@@ -19,7 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class ReefMod implements ClientModInitializer {
@@ -51,7 +51,7 @@ public class ReefMod implements ClientModInitializer {
             if (out != null) Tracker.onPayment(false, out.player(), out.amount());
         });
 
-        KeyMapping.Category category = KeyMapping.Category.register(ResourceLocation.fromNamespaceAndPath("reefclient", "core"));
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("reefclient", "core"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.reefcore.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -87,7 +87,7 @@ public class ReefMod implements ClientModInitializer {
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
-                ResourceLocation.fromNamespaceAndPath("reefclient", "hud"),
+                Identifier.fromNamespaceAndPath("reefclient", "hud"),
                 (ctx, tickCounter) -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.player == null || mc.level == null) return;

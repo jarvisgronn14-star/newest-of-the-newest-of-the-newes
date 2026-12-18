@@ -5,7 +5,7 @@ import com.reefcore.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +22,7 @@ public final class Sky {
 
     private Sky() {}
 
-    private static ResourceLocation imageId(int n) { return ResourceLocation.fromNamespaceAndPath("reefclient", "textures/sky/sky" + n + ".png"); }
+    private static Identifier imageId(int n) { return Identifier.fromNamespaceAndPath("reefclient", "textures/sky/sky" + n + ".png"); }
 
     /** Re-checks which custom images exist. */
     public static List<String> refresh() {

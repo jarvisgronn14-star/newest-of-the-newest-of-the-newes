@@ -93,7 +93,7 @@ public final class Modules {
             return cap(d.name()) + " (" + yaw + ")";
         });
         lam("biome", "Biome", "The biome you're standing in.", Section.HUD, false, "Biome", mc ->
-                mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(k -> k.location().getPath()).orElse("unknown").replace('_', ' '));
+                mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(k -> k.identifier().getPath()).orElse("unknown").replace('_', ' '));
         lam("clock", "Real Clock", "The time in the real world.", Section.HUD, false, "Time", mc -> LocalTime.now().format(clock));
         lam("day", "Day Counter", "How many days the world has run.", Section.HUD, false, "Day", mc -> String.valueOf(mc.level.getGameTime() / 24000L + 1));
         addSlot(new Info.Speed(px(), py()));
@@ -126,7 +126,7 @@ public final class Modules {
         lam("chunk", "Chunk", "Which chunk you're in.", Section.HUD, false, "Chunk", mc ->
                 ((int) Math.floor(mc.player.getX()) >> 4) + ", " + ((int) Math.floor(mc.player.getZ()) >> 4));
         lam("portal", "Portal Coordinates", "Where you'd arrive through a nether portal.", Section.HUD, false, "Portal", mc -> {
-            boolean nether = mc.level.dimension().location().getPath().equals("the_nether");
+            boolean nether = mc.level.dimension().identifier().getPath().equals("the_nether");
             double x = mc.player.getX(), z = mc.player.getZ();
             return nether ? ((int) Math.floor(x * 8)) + " " + ((int) Math.floor(z * 8)) : ((int) Math.floor(x / 8)) + " " + ((int) Math.floor(z / 8));
         });

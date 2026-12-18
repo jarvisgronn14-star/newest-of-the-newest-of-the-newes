@@ -1,7 +1,7 @@
 package com.reefcore.schematic;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 
 import java.nio.file.Path;
@@ -28,7 +28,7 @@ public final class Schematic {
 
     private static Block resolve(String name) {
         try {
-            ResourceLocation id = ResourceLocation.tryParse(name);
+            Identifier id = Identifier.tryParse(name);
             if (id == null) return null;
             Block b = BuiltInRegistries.BLOCK.getValue(id);
             if (b == null || b.defaultBlockState().isAir()) return null;
