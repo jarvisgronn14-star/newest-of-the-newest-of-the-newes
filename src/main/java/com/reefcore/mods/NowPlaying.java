@@ -8,10 +8,10 @@ import com.reefcore.spotify.Spotify;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Shows the song you're playing on Spotify, with a live progress bar. */
+/** Shows the song playing on your computer (Spotify, a browser, and so on), with a live progress bar. */
 public class NowPlaying extends HudModule {
     public NowPlaying(int x, int y) {
-        super("nowplaying", "Now Playing", "Your Spotify song, artist and progress.", Section.MUSIC, x, y, true);
+        super("nowplaying", "Now Playing", "Whatever music is playing on your computer, with a progress bar.", Section.MUSIC, x, y, true);
         w = 150; h = 34;
     }
 
@@ -19,7 +19,7 @@ public class NowPlaying extends HudModule {
     public void render(GuiGraphics ctx, Minecraft mc) {
         var f = mc.font;
         if (!Spotify.hasTrack()) {
-            String t = "Spotify: " + Fonts.trim(f, Spotify.status(), 190);
+            String t = "Music: " + Fonts.trim(f, Spotify.status(), 190);
             w = Fonts.width(f, t) + 22; h = 17;
             Gfx.panel(ctx, x, y, w, h, accent(), bg);
             Fonts.draw(ctx, f, t, x + 10, y + 4, Theme.DIM, Theme.shadow);

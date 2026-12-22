@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.reefcore.mods.HudModule;
 import com.reefcore.mods.Module;
+import com.reefcore.look.Look;
 import com.reefcore.schematic.Build;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -27,6 +28,8 @@ public final class Config {
         public boolean smoothFont = true;
         public boolean buildOverlay = true, buildAir = true, buildRight = true;
         public int buildRadius = 1, buildSpeed = 2;
+        public int lookTimeMode = 0, lookTimeIdx = 4, lookSpeed = 2, lookWeather = 0, lookAtmo = 0, lookDensity = 1;
+        public int lookTint = 0, lookTintStr = 40, lookVignette = 0, lookBars = 0;
     }
 
     private Config() {}
@@ -42,6 +45,9 @@ public final class Config {
             Theme.skyIndex = Math.max(0, r.sky);
             Theme.hudScale = Math.max(0.5f, Math.min(2f, r.hudScale));
             Theme.smoothFont = r.smoothFont;
+            Look.timeMode = r.lookTimeMode; Look.timeIdx = r.lookTimeIdx; Look.speedIdx = r.lookSpeed; Look.weather = r.lookWeather;
+            Look.atmo = r.lookAtmo; Look.density = r.lookDensity; Look.tint = r.lookTint; Look.tintStr = r.lookTintStr;
+            Look.vignette = r.lookVignette; Look.bars = r.lookBars; Look.clamp();
             Build.overlay = r.buildOverlay; Build.airPlace = r.buildAir; Build.rightClick = r.buildRight;
             Build.radiusIdx = Math.max(0, Math.min(3, r.buildRadius)); Build.speedIdx = Math.max(0, Math.min(4, r.buildSpeed));
             if (r.modules == null) return;
@@ -60,6 +66,9 @@ public final class Config {
         try {
             Root r = new Root();
             r.accent = Theme.accentIndex; r.opacity = Theme.opacity; r.shadow = Theme.shadow; r.sky = Theme.skyIndex; r.hudScale = Theme.hudScale; r.smoothFont = Theme.smoothFont;
+            r.lookTimeMode = Look.timeMode; r.lookTimeIdx = Look.timeIdx; r.lookSpeed = Look.speedIdx; r.lookWeather = Look.weather;
+            r.lookAtmo = Look.atmo; r.lookDensity = Look.density; r.lookTint = Look.tint; r.lookTintStr = Look.tintStr;
+            r.lookVignette = Look.vignette; r.lookBars = Look.bars;
             r.buildOverlay = Build.overlay; r.buildAir = Build.airPlace; r.buildRight = Build.rightClick; r.buildRadius = Build.radiusIdx; r.buildSpeed = Build.speedIdx;
             for (Module m : Modules.all()) {
                 Entry e = new Entry();

@@ -3,7 +3,7 @@
   "id": "reefclient",
   "version": "${version}",
   "name": "Fishlads Client",
-  "description": "Fishlads Client for Minecraft 1.21.11: PvP HUD and utility modules, Spotify, gambling tracker, giveaways and auctions, schematic Easy Place, graphics settings and a resource pack switcher. Press Right Shift.",
+  "description": "Fishlads Client for Minecraft 1.21.11: PvP HUD and utility modules, music detection, DonutSMP payment tracker, giveaways and auctions, schematic Easy Place, graphics settings and a resource pack switcher. Press Right Shift.",
   "authors": ["You"],
   "license": "MIT",
   "environment": "client",

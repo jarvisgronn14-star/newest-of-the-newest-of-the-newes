@@ -7,7 +7,9 @@ import com.reefcore.Modules;
 import com.reefcore.Section;
 import com.reefcore.Theme;
 import com.reefcore.Visuals;
+import com.reefcore.look.Look;
 import com.reefcore.mods.HudModule;
+import com.reefcore.events.Event;
 import com.reefcore.events.Events;
 import com.reefcore.mods.Module;
 import com.reefcore.schematic.Build;
@@ -152,6 +154,7 @@ public class ReefScreen extends Screen {
                 cycleRow("Particles", () -> Visuals.enumName(o.particles()), () -> { Visuals.cycle(o.particles()); Visuals.save(); });
                 toggleRow("View bobbing", () -> o.bobView().get(), v -> o.bobView().set(v));
                 toggleRow("Entity shadows", () -> o.entityShadows().get(), v -> o.entityShadows().set(v));
+                toggleRow("Smooth lighting", () -> o.ambientOcclusion().get(), v -> o.ambientOcclusion().set(v));
                 header("Adjust");
                 sliderRow("Field of view", () -> (o.fov().get() - 30) / 80.0,
                         v -> o.fov().set(30 + (int) Math.round(v * 80)), () -> String.valueOf(o.fov().get()));
@@ -162,6 +165,10 @@ public class ReefScreen extends Screen {
                 sliderRow("Max FPS", () -> (o.framerateLimit().get() - 10) / 250.0,
                         v -> o.framerateLimit().set(10 + (int) Math.round(v * 25) * 10),
                         () -> o.framerateLimit().get() >= 260 ? "Unlimited" : String.valueOf(o.framerateLimit().get()));
+                sliderRow("Entity distance", () -> (o.entityDistanceScaling().get() - 0.5) / 4.5,
+                        v -> o.entityDistanceScaling().set(0.5 + v * 4.5), () -> Math.round(o.entityDistanceScaling().get() * 100) + "%");
+                sliderRow("Mipmap levels (smooth distance)", () -> o.mipmapLevels().get() / 4.0,
+                        v -> o.mipmapLevels().set((int) Math.round(v * 4)), () -> String.valueOf(o.mipmapLevels().get()));
                 sliderRow("Biome blend", () -> o.biomeBlendRadius().get() / 7.0,
                         v -> o.biomeBlendRadius().set((int) Math.round(v * 7)), () -> String.valueOf(o.biomeBlendRadius().get()));
                 sliderRow("FOV effects", () -> o.fovEffectScale().get(),
@@ -170,24 +177,23 @@ public class ReefScreen extends Screen {
                         v -> o.screenEffectScale().set(v), () -> (int) Math.round(o.screenEffectScale().get() * 100) + "%");
             }
             case MUSIC -> {
+                header("No login needed - it shows whatever is playing on this computer (Spotify app, YouTube in a browser, and so on).");
                 header("Status: " + Spotify.status());
-                buttonRow("Connect to Spotify  (add your Client ID first)", "CONNECT", Spotify::connect);
-                buttonRow("Open the settings file to paste your Client ID", "OPEN FILE", Spotify::openSettingsFile);
-                buttonRow("Disconnect Spotify", "DISCONNECT", Spotify::disconnect);
-                header("Controls");
+                header("Controls (they control whatever is playing)");
                 buttonRow("Previous track", "PREVIOUS", Spotify::previous);
                 buttonRow("Play / pause", "PLAY / PAUSE", Spotify::togglePlay);
                 buttonRow("Next track", "NEXT", Spotify::next);
                 header("HUD panel");
                 moduleRow(Modules.nowPlaying);
                 header("In-game keys:  [ previous    \\ play/pause    ] next   (change them in Controls)");
-                header("Needs Spotify Premium and a free Spotify developer app. Redirect URI: " + Spotify.REDIRECT);
+                header("Works on Windows, and on Linux if 'playerctl' is installed.");
             }
             case TRACKER -> {
                 header("Automatic: when someone pays you it adds to your profit; when you pay someone it comes off.");
                 toggleRow("Track payments automatically", () -> Tracker.auto, Tracker::setAuto);
                 header("Record: " + Tracker.wins() + " payments in, " + Tracker.losses() + " out   -   net "
                         + (Tracker.net() > 0 ? "+" : "") + Tracker.money(Tracker.net()));
+                header("Last message check: " + Events.lastCheck());
                 header("Latest payments (newest first)");
                 List<String> pays = Tracker.recent();
                 if (pays.isEmpty()) header("none yet - they show up here when a payment message appears in chat");
@@ -205,31 +211,8 @@ public class ReefScreen extends Screen {
                 buttonRow("Reset all gambling stats", "RESET", Tracker::reset);
                 header("Payment messages must match a format in the settings file (Events page > OPEN FILE). Fake chat lines don't count.");
             }
-            case EVENTS -> {
-                header("Status: " + Events.status());
-                header("Set up");
-                cycleRow("Event type", Events::typeLabel, Events::cycleType);
-                cycleRow("Timer length", Events::durationLabel, Events::cycleDuration);
-                cycleRow("Prize comes from", Events::prizeSourceLabel, Events::cyclePrizeSource);
-                cycleRow("Giveaway: entry price", Events::priceLabel, Events::cyclePrice);
-                toggleRow("Giveaway: one entry per person", Events::onePerPerson, Events::setOnePerPerson);
-                cycleRow("Auction: a bid is", Events::modeLabel, Events::cycleMode);
-                cycleRow("Auction: minimum bid", Events::minBidLabel, Events::cycleMinBid);
-                buttonRow("Open the settings file (prize text, payment formats)", "OPEN FILE", Events::openSettingsFile);
-                buttonRow("Reload settings after editing the file", "RELOAD", Events::reloadSettings);
-                header("Run it");
-                buttonRow("Start the " + Events.typeLabel().toLowerCase() + " timer", "START", Events::start);
-                buttonRow("End now and pick the winner", "END NOW", Events::endNow);
-                buttonRow("Cancel with no winner", "CANCEL", Events::cancel);
-                buttonRow("Hide the winner banner", "CLEAR", Events::clearWinner);
-                header("Payments counted so far (newest first)");
-                List<String> rec = Events.recentLines();
-                if (rec.isEmpty()) header("none yet");
-                for (String l : rec) header(l);
-                header("On screen");
-                moduleRow(Modules.eventHud);
-                header("Only payment messages that match in full are counted, so fake chat lines don't work. Everything is logged in config/fishlads-events-log.txt");
-            }
+            case EVENTS -> eventRows(Events.GIVEAWAY, Modules.giveawayHud);
+            case AUCTION -> eventRows(Events.AUCTION, Modules.auctionHud);
             case BUILD -> {
                 header("Schematic: " + Build.status);
                 header("Put .litematic files in your Minecraft 'schematics' folder (the one Litematica uses).");
@@ -268,6 +251,29 @@ public class ReefScreen extends Screen {
                 if (Build.materials.isEmpty()) header("none (or still counting)");
                 for (String m : Build.materials) header(m);
                 header("Some servers don't allow placement helpers - check the rules before using it on a server.");
+            }
+            case LOOK -> {
+                header("One-click looks");
+                buttonRow("Golden hour  (warm light, soft edges)", "APPLY", () -> { Look.preset(0); Config.save(); });
+                buttonRow("Moody night  (starry, purple haze, fireflies)", "APPLY", () -> { Look.preset(1); Config.save(); });
+                buttonRow("Winter  (snow falling, cool colours)", "APPLY", () -> { Look.preset(2); Config.save(); });
+                buttonRow("Cinematic  (black bars, warm tint, soft edges)", "APPLY", () -> { Look.preset(3); Config.save(); });
+                buttonRow("Reset everything on this page", "RESET", () -> { Look.preset(4); Config.save(); });
+                header("Sky and time - only changes what YOU see, never the server");
+                cycleRow("Time of day", Look::timeModeLabel, () -> { Look.cycleTimeMode(); Config.save(); });
+                cycleRow("Locked time", Look::timeLabel, () -> { Look.cycleTime(); Config.save(); });
+                cycleRow("Time-lapse speed", Look::speedLabel, () -> { Look.cycleSpeed(); Config.save(); });
+                header("Weather");
+                cycleRow("Weather on your screen", Look::weatherLabel, () -> { Look.cycleWeather(); Config.save(); });
+                header("Atmosphere");
+                cycleRow("Floating effect", Look::atmoLabel, () -> { Look.cycleAtmo(); Config.save(); });
+                cycleRow("Amount", Look::densityLabel, () -> { Look.cycleDensity(); Config.save(); });
+                header("Screen filter");
+                cycleRow("Colour tint", Look::tintLabel, () -> { Look.cycleTint(); Config.save(); });
+                sliderRow("Tint strength", () -> Look.tintStr / 100.0, v -> Look.tintStr = (int) Math.round(v * 100), () -> Look.tintStr + "%");
+                sliderRow("Soft edges (vignette)", () -> Look.vignette / 100.0, v -> Look.vignette = (int) Math.round(v * 100), () -> Look.vignette + "%");
+                sliderRow("Cinematic bars", () -> Look.bars / 30.0, v -> Look.bars = (int) Math.round(v * 30), () -> Look.bars == 0 ? "Off" : Look.bars + "%");
+                header("Tip: for more control over graphics and speed, see the Visuals page.");
             }
             case SKY -> {
                 header("Pick the sky behind this menu");
@@ -313,6 +319,37 @@ public class ReefScreen extends Screen {
         }
         maxScroll = Math.max(0, (y - start - 5) - ch());
         scroll = Math.max(0, Math.min(maxScroll, scroll));
+    }
+
+    private void eventRows(Event ev, Module hud) {
+        String kind = ev.isAuction() ? "auction" : "giveaway";
+        header("Status: " + ev.status());
+        header("Last payment check: " + Events.lastCheck());
+        header("Set up");
+        cycleRow("Timer length", ev::durationLabel, ev::cycleDuration);
+        cycleRow("Prize comes from", ev::prizeSourceLabel, ev::cyclePrizeSource);
+        if (ev.isAuction()) {
+            cycleRow("A bid is", ev::modeLabel, ev::cycleMode);
+            cycleRow("Minimum bid", ev::minBidLabel, ev::cycleMinBid);
+        } else {
+            cycleRow("Entry price (paid to you with /pay)", ev::priceLabel, ev::cyclePrice);
+            toggleRow("One entry per person", ev::onePerPerson, ev::setOnePerPerson);
+        }
+        buttonRow("Open the settings file (prize text, payment formats)", "OPEN FILE", Events::openSettingsFile);
+        buttonRow("Reload settings after editing the file", "RELOAD", Events::reloadSettings);
+        toggleRow("Only count green payment messages (stops fake chat)", Events::requireGreen, Events::setRequireGreen);
+        header("Run it");
+        buttonRow("Start the " + kind + " timer", "START", ev::start);
+        buttonRow("End now and pick the winner", "END NOW", ev::endNow);
+        buttonRow("Cancel with no winner", "CANCEL", ev::cancel);
+        buttonRow("Hide the winner banner", "CLEAR", ev::clearWinner);
+        header(ev.isAuction() ? "Bids so far (newest first)" : "Entries so far (newest first)");
+        List<String> rec = ev.recentLines();
+        if (rec.isEmpty()) header("none yet - payments show up here when viewers /pay you");
+        for (String l : rec) header(l);
+        header("On screen");
+        moduleRow(hud);
+        header("Payments are read straight from the server's /pay messages, only when shown in green. Everything is logged in config/fishlads-events-log.txt");
     }
 
     private static int sliderX(Row r) { return r.x + r.w - 100 - 64; }

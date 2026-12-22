@@ -5,6 +5,7 @@ import com.reefcore.mods.Combat;
 import com.reefcore.mods.HudModule;
 import com.reefcore.mods.Module;
 import com.reefcore.events.Events;
+import com.reefcore.look.Look;
 import com.reefcore.schematic.Build;
 import com.reefcore.spotify.Spotify;
 import com.reefcore.tracker.Tracker;
@@ -41,14 +42,10 @@ public class ReefMod implements ClientModInitializer {
         Tracker.load();
         Events.load();
         // Payment messages arrive as system messages; only full matches of a payment format are counted.
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (overlay) return;
-            String text = message.getString();
-            Events.onMessage(text, false);                                   // giveaway entries and auction bids
-            Events.Payment in = Events.matchReceived(text);                  // someone paid you  -> profit goes up
-            if (in != null) { Tracker.onPayment(true, in.player(), in.amount()); return; }
-            Events.Payment out = Events.matchSent(text);                     // you paid someone  -> profit goes down
-            if (out != null) Tracker.onPayment(false, out.player(), out.amount());
+        // Payment messages (DonutSMP: "Name paid you $5" / "You paid Name $5"). The reader checks they're green, i.e. real.
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) Events.handle(message); });
+        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) -> {
+            if (sender == null) Events.handle(message);      // a message with no player behind it; real player chat is never counted
         });
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("reefclient", "core"));
@@ -70,6 +67,7 @@ public class ReefMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Events.tick();
             try { Build.tick(mc); } catch (Exception ignored) {}
+            try { Look.tick(mc); } catch (Exception ignored) {}
             while (layerUpKey.consumeClick()) Build.layerUp();
             while (layerDownKey.consumeClick()) Build.layerDown();
             while (menuKey.consumeClick()) mc.setScreen(new ReefScreen());
@@ -84,6 +82,16 @@ public class ReefMod implements ClientModInitializer {
                 try { m.onTick(mc); } catch (Exception ignored) {}
             }
         });
+
+        // Screen filter (tint / vignette / bars): drawn first, so the HUD stays crisp on top of it
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.HOTBAR,
+                Identifier.fromNamespaceAndPath("reefclient", "look"),
+                (ctx, tickCounter) -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.player == null || mc.level == null) return;
+                    try { Look.renderOverlay(ctx); } catch (Exception ignored) {}
+                });
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,

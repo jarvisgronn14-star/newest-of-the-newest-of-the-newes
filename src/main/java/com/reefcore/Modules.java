@@ -2,6 +2,7 @@ package com.reefcore;
 
 import com.reefcore.mods.*;
 import com.reefcore.mods.Module;
+import com.reefcore.events.Events;
 import com.reefcore.tracker.Tracker;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.Direction;
@@ -17,7 +18,7 @@ public final class Modules {
     private static final List<HudModule> HUD = new ArrayList<>();
     private static final long START = System.currentTimeMillis();
     public static NowPlaying nowPlaying;
-    public static EventHud eventHud;
+    public static EventHud giveawayHud, auctionHud;
     public static EasyPlace easyPlace;
     public static SchematicHud schematicHud;
     private static int slot = 0;   // default position slots for the small panels
@@ -197,8 +198,10 @@ public final class Modules {
                 () -> "Out", () -> "-" + Tracker.money(Tracker.paidOut()), () -> 0xFFEB5757));
 
         // ================= EVENTS =================
-        eventHud = new EventHud(230, 46);
-        add(eventHud);
+        giveawayHud = new EventHud("giveawaytimer", "Giveaway Timer", "Countdown, prize and entries for your giveaway.", Section.EVENTS, Events.GIVEAWAY, 230, 46);
+        add(giveawayHud);
+        auctionHud = new EventHud("auctiontimer", "Auction Timer", "Countdown, prize and top bid for your auction.", Section.AUCTION, Events.AUCTION, 230, 100);
+        add(auctionHud);
 
         // ================= BUILD =================
         easyPlace = new EasyPlace(250, 92);
