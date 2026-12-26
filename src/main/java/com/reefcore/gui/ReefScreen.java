@@ -193,11 +193,19 @@ public class ReefScreen extends Screen {
                 toggleRow("Track payments automatically", () -> Tracker.auto, Tracker::setAuto);
                 header("Record: " + Tracker.wins() + " payments in, " + Tracker.losses() + " out   -   net "
                         + (Tracker.net() > 0 ? "+" : "") + Tracker.money(Tracker.net()));
+                header("Top payers (everything each person has paid you, added up)");
+                List<Map.Entry<String, Long>> top = Tracker.topPayers(5);
+                if (top.isEmpty()) header("nobody yet");
+                for (int ti = 0; ti < top.size(); ti++) header((ti + 1) + ".  " + top.get(ti).getKey() + "   " + Tracker.money(top.get(ti).getValue()));
                 header("Last message check: " + Events.lastCheck());
                 header("Latest payments (newest first)");
                 List<String> pays = Tracker.recent();
                 if (pays.isEmpty()) header("none yet - they show up here when a payment message appears in chat");
                 for (String l : pays) header(l);
+                header("Messages the mod saw that looked like money (newest first) - if a payment isn't counted, send me these");
+                List<String> seen = Events.seen();
+                if (seen.isEmpty()) header("none yet - have someone /pay you $1");
+                for (String l : seen) header(l);
                 header("Stat panels on your screen");
                 for (Module m : Modules.bySection(Section.TRACKER)) moduleRow(m);
                 header("Manual entries, for bets that aren't /pay  (keys:  . = win    , = loss    = and - change the bet)");
@@ -329,11 +337,11 @@ public class ReefScreen extends Screen {
         cycleRow("Timer length", ev::durationLabel, ev::cycleDuration);
         cycleRow("Prize comes from", ev::prizeSourceLabel, ev::cyclePrizeSource);
         if (ev.isAuction()) {
-            cycleRow("A bid is", ev::modeLabel, ev::cycleMode);
+            cycleRow("A bid is (total adds up every payment)", ev::modeLabel, ev::cycleMode);
             cycleRow("Minimum bid", ev::minBidLabel, ev::cycleMinBid);
         } else {
-            cycleRow("Entry price (paid to you with /pay)", ev::priceLabel, ev::cyclePrice);
-            toggleRow("One entry per person", ev::onePerPerson, ev::setOnePerPerson);
+            cycleRow("Every this much they pay you = 1 entry", ev::priceLabel, ev::cyclePrice);
+            toggleRow("Only 1 entry per person (off = payments add up)", ev::onePerPerson, ev::setOnePerPerson);
         }
         buttonRow("Open the settings file (prize text, payment formats)", "OPEN FILE", Events::openSettingsFile);
         buttonRow("Reload settings after editing the file", "RELOAD", Events::reloadSettings);
@@ -343,6 +351,10 @@ public class ReefScreen extends Screen {
         buttonRow("End now and pick the winner", "END NOW", ev::endNow);
         buttonRow("Cancel with no winner", "CANCEL", ev::cancel);
         buttonRow("Hide the winner banner", "CLEAR", ev::clearWinner);
+        header(ev.isAuction() ? "Leaderboard (highest total)" : "Leaderboard (most entries)");
+        List<String> board = ev.leaderLines(5);
+        if (board.isEmpty()) header("nobody yet");
+        for (String l : board) header(l);
         header(ev.isAuction() ? "Bids so far (newest first)" : "Entries so far (newest first)");
         List<String> rec = ev.recentLines();
         if (rec.isEmpty()) header("none yet - payments show up here when viewers /pay you");

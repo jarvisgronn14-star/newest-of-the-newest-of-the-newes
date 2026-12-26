@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
@@ -20,7 +22,7 @@ public final class Tracker {
     private static final long[] STEPS = { 1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000 };
     private static final int[] PAYS = { 1, 2, 3, 5, 10 };
 
-    private static class Entry { boolean win; long bet; long profit; }
+    private static class Entry { boolean win; long bet; long profit; String who; }
     private static class Saved {
         long bet = 1000; int stepIdx = 3, payIdx = 0;
         boolean auto = true;
@@ -61,6 +63,15 @@ public final class Tracker {
     // ---------------- automatic payments ----------------
     public static long received() { long n = 0; for (Entry e : HISTORY) if (e.profit > 0) n += e.profit; return n; }
     public static long paidOut() { long n = 0; for (Entry e : HISTORY) if (e.profit < 0) n += -e.profit; return n; }
+    /** Everyone who has paid you, with their payments added up, biggest first. */
+    public static List<Map.Entry<String, Long>> topPayers(int n) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        for (Entry e : HISTORY) if (e.profit > 0 && e.who != null) m.merge(e.who, e.profit, Long::sum);
+        List<Map.Entry<String, Long>> l = new ArrayList<>(m.entrySet());
+        l.sort(Map.Entry.<String, Long>comparingByValue().reversed());
+        return l.size() > n ? new ArrayList<>(l.subList(0, n)) : l;
+    }
+
     public static List<String> recent() { return new ArrayList<>(RECENT); }
     public static void setAuto(boolean v) { auto = v; save(); }
 
@@ -70,7 +81,7 @@ public final class Tracker {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && player.equalsIgnoreCase(mc.player.getName().getString())) return;
         Entry e = new Entry();
-        e.win = received; e.bet = amount; e.profit = received ? amount : -amount;
+        e.win = received; e.bet = amount; e.profit = received ? amount : -amount; e.who = player;
         HISTORY.addFirst(e);
         while (HISTORY.size() > 5000) HISTORY.removeLast();
         RECENT.addFirst((received ? player + " paid you  +" : "You paid " + player + "  -") + money(amount));

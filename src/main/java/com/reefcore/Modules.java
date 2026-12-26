@@ -197,6 +197,8 @@ public final class Modules {
         add(new TrackerHud("gb_out", "Money Out", "Total money you have paid out.", 300, 184, false,
                 () -> "Out", () -> "-" + Tracker.money(Tracker.paidOut()), () -> 0xFFEB5757));
 
+        add(new TopPayersHud(300, 202));
+
         // ================= EVENTS =================
         giveawayHud = new EventHud("giveawaytimer", "Giveaway Timer", "Countdown, prize and entries for your giveaway.", Section.EVENTS, Events.GIVEAWAY, 230, 46);
         add(giveawayHud);

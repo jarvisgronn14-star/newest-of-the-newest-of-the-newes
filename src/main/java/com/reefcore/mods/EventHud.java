@@ -9,7 +9,10 @@ import com.reefcore.tracker.Tracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Countdown panel for a giveaway or an auction, and the winner banner when it ends. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Countdown panel for a giveaway or an auction: timer, prize, a live leaderboard, and the winner banner. */
 public class EventHud extends HudModule {
     private final Event ev;
 
@@ -25,27 +28,33 @@ public class EventHud extends HudModule {
         if (st == Event.State.IDLE) return;
         int gold = 0xFFFFD166, col = accent();
         String me = mc.player.getName().getString();
-        String l1, l2, l3;
+        String title;
+        List<String> lines = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
         if (st == Event.State.RUNNING) {
             long left = ev.secondsLeft();
-            l1 = (ev.isAuction() ? "AUCTION   " : "GIVEAWAY   ") + Event.clock(left);
+            title = (ev.isAuction() ? "AUCTION   " : "GIVEAWAY   ") + Event.clock(left);
             if (left <= 10) col = 0xFFEB5757;
-            l2 = "Prize: " + ev.prize();
-            l3 = ev.isAuction()
-                    ? (ev.topBidder() == null ? "No bids yet - /pay " + me + " to bid" : "Top bid: " + ev.topBidder() + "  " + Tracker.money(ev.topBid()))
-                    : "/pay " + me + " " + ev.entryPriceText() + " to enter   (" + ev.totalEntries() + " entries)";
+            lines.add("Prize: " + ev.prize()); colors.add(Theme.TEXT);
+            if (ev.isAuction()) {
+                var top = ev.leaderLines(3);
+                if (top.isEmpty()) { lines.add("No bids yet - /pay " + me + " to bid"); colors.add(Theme.DIM); }
+                for (int i = 0; i < top.size(); i++) { lines.add(top.get(i)); colors.add(i == 0 ? gold : Theme.DIM); }
+            } else {
+                lines.add("/pay " + me + " " + ev.entryPriceText() + " to enter   (" + ev.totalEntries() + " entries, " + ev.playerCount() + " players)"); colors.add(Theme.DIM);
+                for (String l : ev.leaderLines(2)) { lines.add(l); colors.add(Theme.DIM); }
+            }
         } else {
             col = gold;
-            l1 = ev.winnerName() == null ? "NO WINNER" : "WINNER:  " + ev.winnerName();
-            l2 = "Prize: " + ev.prize();
-            l3 = ev.winnerInfo();
+            title = ev.winnerName() == null ? "NO WINNER" : "WINNER:  " + ev.winnerName();
+            lines.add("Prize: " + ev.prize()); colors.add(Theme.TEXT);
+            lines.add(ev.winnerInfo()); colors.add(Theme.DIM);
         }
-        l2 = Fonts.trim(f, l2, 230); l3 = Fonts.trim(f, l3, 260);
-        int tw = Math.max(Fonts.boldWidth(f, l1), Math.max(Fonts.width(f, l2), Fonts.width(f, l3)));
-        w = Math.max(150, tw + 22); h = 46;
+        int tw = Fonts.boldWidth(f, title);
+        for (int i = 0; i < lines.size(); i++) { lines.set(i, Fonts.trim(f, lines.get(i), 280)); tw = Math.max(tw, Fonts.width(f, lines.get(i))); }
+        w = Math.max(150, tw + 22); h = 10 + 12 * (lines.size() + 1);
         Gfx.panel(ctx, x, y, w, h, col, bg);
-        Fonts.drawBold(ctx, f, l1, x + 10, y + 5, col, Theme.shadow);
-        Fonts.draw(ctx, f, l2, x + 10, y + 18, Theme.TEXT, Theme.shadow);
-        Fonts.draw(ctx, f, l3, x + 10, y + 30, Theme.DIM, false);
+        Fonts.drawBold(ctx, f, title, x + 10, y + 5, col, Theme.shadow);
+        for (int i = 0; i < lines.size(); i++) Fonts.draw(ctx, f, lines.get(i), x + 10, y + 18 + i * 12, colors.get(i), i == 0 && st == Event.State.RUNNING ? Theme.shadow : false);
     }
 }

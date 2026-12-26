@@ -15,7 +15,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -37,20 +39,21 @@ public final class Events {
     static final long[] MIN_BIDS = { 1, 100, 1000, 10_000, 100_000, 1_000_000 };
 
     private static final String AMT = "\\$?\\s*(?<amount>[0-9][0-9,]*(?:\\.[0-9]+)?\\s?[kKmMbBtT]?)";
+    private static final String LEAD = "(?:[^A-Za-z0-9\\s]+\\s*)?(?:\\[[^\\]]*\\]\\s*)*";
     private static final String NAME = "(?<player>[A-Za-z0-9_.]{3,17})";
 
     static class Saved {
         List<String> patterns = new ArrayList<>(List.of(
-            NAME + " (?:has )?(?:paid|payed|sent|gave) you " + AMT + "[.!]?",
-            "You (?:have )?(?:received|got) " + AMT + " from " + NAME + "[.!]?"
+            LEAD + NAME + " (?:has )?(?:paid|payed|sent|gave|tipped) you " + AMT + "[.!]?",
+            LEAD + "You (?:have )?(?:received|got) " + AMT + " from " + NAME + "[.!]?"
         ));
         List<String> sentPatterns = new ArrayList<>(List.of(
-            "You (?:have )?(?:paid|payed|sent|gave) " + NAME + " " + AMT + "[.!]?",
-            "You (?:paid|sent) " + AMT + " to " + NAME + "[.!]?"
+            LEAD + "You (?:have )?(?:paid|payed|sent|gave|tipped) " + NAME + " " + AMT + "[.!]?",
+            LEAD + "You (?:paid|sent) " + AMT + " to " + NAME + "[.!]?"
         ));
         boolean requireGreen = true;
         // giveaway
-        int gDur = 2, gPrice = 0, gPrizeSrc = 0; boolean gOne = true; String gPrizeText = "My giveaway prize";
+        int gDur = 2, gPrice = 0, gPrizeSrc = 0; boolean gSingle = false; String gPrizeText = "My giveaway prize";
         // auction
         int aDur = 2, aMinBid = 0, aMode = 0, aPrizeSrc = 0; String aPrizeText = "My auction item";
     }
@@ -60,6 +63,15 @@ public final class Events {
     private static final List<Pattern> SENT = new ArrayList<>();
     private static final Pattern LOOKS = Pattern.compile("(?i)\\b(paid|payed|sent|gave|received)\\b");
     private static volatile String lastCheck = "No payment message seen yet.";
+    private static final Deque<String> SEEN = new ArrayDeque<>();
+    private static final Pattern MONEY = Pattern.compile("\\$\\s*[0-9]");
+
+    /** The latest messages that looked like money, with what the mod decided - handy for fixing the format. */
+    public static synchronized List<String> seen() { return new ArrayList<>(SEEN); }
+    private static synchronized void see(String verdict, String text) {
+        SEEN.addFirst(verdict + "  |  " + clip(text));
+        while (SEEN.size() > 8) SEEN.removeLast();
+    }
 
     public static final Event GIVEAWAY = new Event(false);
     public static final Event AUCTION = new Event(true);
@@ -168,23 +180,27 @@ public final class Events {
             Match in = match(PATTERNS, t);
             Match out = in == null ? match(SENT, t) : null;
             Match m = in != null ? in : out;
+            boolean money = LOOKS.matcher(t).find() || MONEY.matcher(t).find();
             if (m == null) {
-                if (LOOKS.matcher(t).find()) lastCheck = "Ignored - format not recognised: " + clip(t);
+                if (money) { lastCheck = "Ignored - format not recognised: " + clip(t); see("NOT RECOGNISED", t); }
                 return;
             }
             if (cfg.requireGreen && !isGreen(message, full, m.amountStart() + lead)) {
                 lastCheck = "Ignored - not green, so it looks typed by a player: " + clip(t);
+                see("IGNORED (not green)", t);
                 return;
             }
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && m.player().equalsIgnoreCase(mc.player.getName().getString())) { lastCheck = "Ignored - that's you."; return; }
+            if (mc.player != null && m.player().equalsIgnoreCase(mc.player.getName().getString())) { lastCheck = "Ignored - that's you."; see("IGNORED (that's you)", t); return; }
             if (in != null) {
                 lastCheck = "Counted: " + m.player() + " paid you " + Tracker.money(m.amount());
+                see("COUNTED +" + Tracker.money(m.amount()), t);
                 Tracker.onPayment(true, m.player(), m.amount());
                 GIVEAWAY.payment(m.player(), m.amount());
                 AUCTION.payment(m.player(), m.amount());
             } else {
                 lastCheck = "Counted: you paid " + m.player() + " " + Tracker.money(m.amount());
+                see("COUNTED -" + Tracker.money(m.amount()), t);
                 Tracker.onPayment(false, m.player(), m.amount());
             }
         } catch (Exception ignored) {}

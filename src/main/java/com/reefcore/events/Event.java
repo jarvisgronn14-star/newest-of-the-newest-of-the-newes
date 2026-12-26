@@ -2,6 +2,7 @@ package com.reefcore.events;
 
 import com.reefcore.tracker.Tracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 import java.security.SecureRandom;
@@ -38,8 +39,8 @@ public final class Event {
     public void cyclePrizeSource() { if (auction) c().aPrizeSrc = (c().aPrizeSrc + 1) % 2; else c().gPrizeSrc = (c().gPrizeSrc + 1) % 2; Events.save(); }
     public String priceLabel() { return Tracker.money(Events.PRICES[c().gPrice]); }
     public void cyclePrice() { c().gPrice = (c().gPrice + 1) % Events.PRICES.length; Events.save(); }
-    public boolean onePerPerson() { return c().gOne; }
-    public void setOnePerPerson(boolean v) { c().gOne = v; Events.save(); }
+    public boolean onePerPerson() { return c().gSingle; }
+    public void setOnePerPerson(boolean v) { c().gSingle = v; Events.save(); }
     public String modeLabel() { return c().aMode == 0 ? "Total paid per player" : "Biggest single payment"; }
     public void cycleMode() { c().aMode = (c().aMode + 1) % 2; Events.save(); }
     public String minBidLabel() { return Tracker.money(Events.MIN_BIDS[c().aMinBid]); }
@@ -56,6 +57,17 @@ public final class Event {
     public List<String> recentLines() { return new ArrayList<>(recent); }
     public long totalEntries() { long n = 0; for (long v : entries.values()) n += v; return n; }
     private Map<String, Long> bids() { return c().aMode == 0 ? totals : bestSingle; }
+    /** Leaderboard lines: giveaway = most entries, auction = biggest bid, e.g. "Steve  $1.5K". */
+    public List<String> leaderLines(int n) {
+        List<Map.Entry<String, Long>> l = new ArrayList<>(auction ? bids().entrySet() : entries.entrySet());
+        l.sort(Map.Entry.<String, Long>comparingByValue().reversed());
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < Math.min(n, l.size()); i++) {
+            var e = l.get(i);
+            out.add((i + 1) + ". " + e.getKey() + "   " + (auction ? Tracker.money(e.getValue()) : "x" + e.getValue()));
+        }
+        return out;
+    }
     public String topBidder() { String b = null; long bv = 0; for (var e : bids().entrySet()) if (e.getValue() > bv) { bv = e.getValue(); b = e.getKey(); } return b; }
     public long topBid() { long bv = 0; for (long v : bids().values()) bv = Math.max(bv, v); return bv; }
 
@@ -115,12 +127,13 @@ public final class Event {
         if (state != State.RUNNING) return;
         if (!auction) {
             long price = Events.PRICES[c().gPrice];
-            if (amount < price) { note(player + " paid " + Tracker.money(amount) + " - too little (entry costs " + Tracker.money(price) + ")"); return; }
-            long n = c().gOne ? 1 : amount / price;
-            if (c().gOne && entries.containsKey(player)) { note(player + " paid " + Tracker.money(amount) + " - already entered"); return; }
-            entries.merge(player, n, Long::sum);
-            note(player + " paid " + Tracker.money(amount) + "  -> " + n + (n == 1 ? " entry" : " entries"));
-            Events.log("ENTRY " + player + " paid " + amount + " -> " + n);
+            long total = totals.merge(player, amount, Long::sum);          // everything they've paid adds up
+            long n = total / price;
+            if (c().gSingle) n = Math.min(1, n);
+            if (n <= 0) { note(player + " paid " + Tracker.money(amount) + "  (total " + Tracker.money(total) + ") - needs " + Tracker.money(price) + " for an entry"); return; }
+            entries.put(player, n);
+            note(player + " paid " + Tracker.money(amount) + "  (total " + Tracker.money(total) + ")  -> " + n + (n == 1 ? " entry" : " entries"));
+            Events.log("ENTRY " + player + " paid " + amount + " (total " + total + ") -> " + n + " entries");
         } else {
             long total = totals.merge(player, amount, Long::sum);
             bestSingle.merge(player, amount, Math::max);
@@ -145,6 +158,11 @@ public final class Event {
             winnerInfo = best == null ? "no bid reached the minimum" : "winning bid " + Tracker.money(bv);
         }
         state = State.ENDED; winnerAt = System.currentTimeMillis();
+        try {   // also tell you in your own chat (only you see this)
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) mc.player.displayClientMessage(Component.literal("[Fishlads] " + kind() + " "
+                    + (winnerName == null ? "ended - nobody won" : "winner: " + winnerName + " (" + winnerInfo + ")") + " - prize: " + prize), false);
+        } catch (Exception ignored) {}
         Events.log("RESULT " + kind() + " '" + prize + "': " + (winnerName == null ? "no winner" : winnerName) + " - " + winnerInfo);
     }
 }
